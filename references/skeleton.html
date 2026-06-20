@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{PROJECT_NAME}} · 架构设计</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --dim: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --orange: #d2991d;
+    --red: #f85149;
+    --purple: #a371f7;
+    --bone: #f0c6c6;
+    --meat: #c6d7f0;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg); color: var(--text);
+    line-height: 1.6; padding: 40px 20px;
+    max-width: 1100px; margin: 0 auto;
+  }
+  h1 { font-size: 2em; margin-bottom: 4px; }
+  h2 { font-size: 1.4em; margin: 48px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 1.1em; margin: 28px 0 12px; color: var(--accent); }
+  h4 { font-size: 1em; margin: 20px 0 8px; }
+  .subtitle { color: var(--dim); margin-bottom: 32px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; padding: 24px; margin-bottom: 20px;
+  }
+  .card.warn { border-color: var(--orange); }
+  .card.ok { border-color: var(--green); }
+  .card.err { border-color: var(--red); }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { color: var(--dim); font-weight: 500; font-size: 0.85em; text-transform: uppercase; }
+  td.best { color: var(--green); font-weight: bold; }
+  td.worst { color: var(--orange); }
+  td.warn { color: var(--orange); }
+  td.good { color: var(--green); }
+  .tree {
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 0.9em; line-height: 1.8; padding: 16px 20px;
+    background: #0d1117; border-radius: 6px; border: 1px solid var(--border);
+    overflow-x: auto; white-space: pre;
+  }
+  .tree .bone { color: #f0c6c6; }
+  .tree .meat { color: #c6d7f0; }
+  .tree .iface { color: #a371f7; }
+  .tree .dim { color: #8b949e; }
+  .principle {
+    border-left: 3px solid var(--green); padding: 10px 16px;
+    background: rgba(63,185,80,0.08); border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+  }
+  .principle .p-title { font-weight: bold; color: var(--green); margin-bottom: 4px; }
+  .principle.warn { border-left-color: var(--orange); background: rgba(210,153,29,0.08); }
+  .principle.warn .p-title { color: var(--orange); }
+  .principle.err { border-left-color: var(--red); background: rgba(248,81,73,0.08); }
+  .principle.err .p-title { color: var(--red); }
+  .legend { display: flex; gap: 16px; margin: 8px 0 16px; font-size: 0.85em; }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .legend .dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .legend .dot.bone { background: #f0c6c6; }
+  .legend .dot.meat { background: #c6d7f0; }
+  .legend .dot.iface { background: #a371f7; }
+  .choice {
+    background: linear-gradient(135deg, rgba(88,166,255,0.10), rgba(163,113,247,0.10));
+    border: 2px solid var(--accent); border-radius: 12px;
+    padding: 28px; margin: 24px 0;
+  }
+  .choice h2 { border: none; margin-top: 0; color: var(--accent); }
+  .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+  .cmp-col { padding: 20px; border-radius: 8px; border: 1px solid var(--border); }
+  .cmp-col.a { background: #1a1018; border-color: #4a2545; }
+  .cmp-col.b { background: #10181a; border-color: #25454a; }
+  .cmp-col .label { font-weight: bold; font-size: 1.1em; margin-bottom: 12px; }
+  .cmp-col.a .label { color: #e879a0; }
+  .cmp-col.b .label { color: #58a6ff; }
+  .phase-badge {
+    display: inline-block; padding: 3px 10px; border-radius: 12px;
+    font-size: 0.8em; font-weight: bold; margin-right: 8px;
+  }
+  .phase-0 { background: #f85149; color: #fff; }
+  .phase-1 { background: #d2991d; color: #fff; }
+  .phase-2 { background: #58a6ff; color: #fff; }
+  .phase-3 { background: #3fb950; color: #fff; }
+  .pending-tag {
+    display: inline-block; padding: 2px 8px; background: rgba(210,153,29,0.15);
+    border: 1px solid var(--orange); border-radius: 10px;
+    font-size: 0.75em; color: var(--orange); margin-left: 6px;
+  }
+  nav {
+    position: fixed; top: 0; left: 0; width: 220px; height: 100vh;
+    background: var(--card); border-right: 1px solid var(--border);
+    padding: 24px 16px; overflow-y: auto; z-index: 10;
+    font-size: 0.85em;
+  }
+  nav h4 { color: var(--dim); font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; }
+  nav a { display: block; color: var(--dim); text-decoration: none; padding: 5px 8px; border-radius: 4px; margin-bottom: 2px; transition: 0.15s; }
+  nav a:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  nav a.active { color: var(--accent); background: rgba(88,166,255,0.08); }
+  nav .sep { border-top: 1px solid var(--border); margin: 10px 0; }
+  body { margin-left: 240px; }
+  @media (max-width: 900px) {
+    nav { display: none; }
+    body { margin-left: 0; }
+    .cmp { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ NAV ============ -->
+<nav>
+  <h4>{{PROJECT_NAME}}</h4>
+  <a href="#ref">0. 参考案例</a>
+  <a href="#now">1. 现状分析</a>
+  <a href="#goal">2. 设计目标</a>
+  <a href="#pick">3. 方案选型</a>
+  <a href="#design">4. 详细设计</a>
+  <a href="#build">5. 分阶段施工</a>
+  <a href="#log">6. 决策记录</a>
+</nav>
+
+<h1>{{PROJECT_NAME}} · 架构设计</h1>
+<p class="subtitle">{{DATE}} · v{{VERSION}} · 从分析到施工的完整推导链</p>
+
+<!-- ==================== 0. 参考案例 ==================== -->
+<h2 id="ref">0. 参考案例</h2>
+<p>理解设计上下文。三层：理论基石 → 实战验证 → 本地约束。</p>
+
+<!-- 0.1 理论基石 -->
+<!-- 0.2 实战参考 -->
+<!-- 0.3 本地约束 -->
+
+<!-- ==================== 1. 现状分析 ==================== -->
+<h2 id="now">1. 现状分析</h2>
+
+<!-- 1.1 系统拓扑 -->
+<!-- 1.2 数据流复盘（如适用） -->
+<!-- 1.3 痛点清单 -->
+<!-- 1.4 SWOT -->
+
+<!-- ==================== 2. 设计目标 ==================== -->
+<h2 id="goal">2. 设计目标</h2>
+
+<!-- 2.1 成功标准（可验证） -->
+<!-- 2.2 非目标（明确不做） -->
+
+<!-- ==================== 3. 方案选型 ==================== -->
+<h2 id="pick">3. 方案选型</h2>
+<p>只比较<strong>两个真正可选的方案</strong>。不拿烂方案当靶子。</p>
+
+<!-- 3.1 方案 A vs 方案 B -->
+<!-- 3.2 多维度对比 -->
+<!-- 3.3 Karpathy 四标准判胜负 -->
+<!-- 3.4 组件独立归属 -->
+
+<!-- ==================== 4. 详细设计 ==================== -->
+<h2 id="design">4. 详细设计</h2>
+
+<!-- 4.1 骨肉物理隔离 -->
+<!-- 4.2 接口契约 -->
+<!-- 4.3 项目骨架 -->
+<!-- 4.4 外部 API 调用模型 -->
+<!-- 4.5 备份体系 -->
+
+<!-- ==================== 5. 分阶段施工 ==================== -->
+<h2 id="build">5. 分阶段施工</h2>
+
+<!-- Phase 0: 止血 -->
+<!-- Phase 1: 补基础设施 -->
+<!-- Phase 2: 标准化接入 -->
+<!-- Phase 3: 自愈 + 面板 -->
+
+<!-- ==================== 6. 决策记录 ==================== -->
+<h2 id="log">6. 决策记录</h2>
+
+<!-- 6.1 已做决策 -->
+<!-- 6.2 待决策 -->
+
+<script>
+const navLinks = document.querySelectorAll('nav a');
+const sections = [...navLinks].map(a => document.querySelector(a.getAttribute('href')));
+window.addEventListener('scroll', () => {
+  let idx = sections.findIndex(s => s && s.getBoundingClientRect().top > 120);
+  if (idx === -1) idx = sections.length;
+  idx = Math.max(0, idx - 1);
+  navLinks.forEach(a => a.classList.remove('active'));
+  if (idx < navLinks.length) navLinks[idx].classList.add('active');
+});
+</script>
+</body>
+</html>
